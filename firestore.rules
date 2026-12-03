@@ -220,6 +220,25 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/leselinks/$(rc))
         && darfSchreiben(get(/databases/$(database)/documents/leselinks/$(rc)).data.fam);
 
+      // Aufrufe des Lese-Links: nur Zeitpunkt und Anzahl, sehen darf es nur die Familie
+      match /besuch/{d} {
+        allow get: if request.auth != null
+          && exists(/databases/$(database)/documents/leselinks/$(rc))
+          && istMitglied(get(/databases/$(database)/documents/leselinks/$(rc)).data.fam);
+        allow create: if d == 'info' && rc.size() >= 18
+          && exists(/databases/$(database)/documents/lesen/$(rc))
+          && request.resource.data.keys().hasOnly(['zuletzt', 'anzahl'])
+          && request.resource.data.zuletzt == request.time
+          && request.resource.data.anzahl == 1;
+        allow update: if d == 'info' && rc.size() >= 18
+          && request.resource.data.keys().hasOnly(['zuletzt', 'anzahl'])
+          && request.resource.data.zuletzt == request.time
+          && request.resource.data.anzahl == resource.data.anzahl + 1;
+        allow delete: if request.auth != null
+          && exists(/databases/$(database)/documents/leselinks/$(rc))
+          && darfSchreiben(get(/databases/$(database)/documents/leselinks/$(rc)).data.fam);
+      }
+
       match /wuensche/{w} {
         allow read: if rc.size() >= 18;
         allow create: if rc.size() >= 18
