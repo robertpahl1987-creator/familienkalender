@@ -31,6 +31,14 @@ service cloud.firestore {
     function istAdmin() {
       return request.auth != null && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
+    // Einladung gültig: existiert und ist noch nicht abgelaufen (Links gelten 48 Stunden)
+    function einladung(code, tok) {
+      return /databases/$(database)/documents/familien/$(code)/einladungen/$(tok);
+    }
+    function einladungOk(code, tok) {
+      return tok is string && tok.size() >= 18 && exists(einladung(code, tok))
+        && get(einladung(code, tok)).data.get('bis', request.time) > request.time;
+    }
     function gesperrt(code) {
       return exists(/databases/$(database)/documents/gesperrt/$(code));
     }
@@ -48,7 +56,7 @@ service cloud.firestore {
     }
 
     match /familien/{code}/eintraege/{eintrag} {
-      allow read: if code.size() >= 18 && !gesperrt(code);
+      allow read: if code.size() >= 18 && istMitglied(code) && !gesperrt(code);
       allow create: if code.size() >= 18 && darfSchreiben(code) && !gesperrt(code) && schutzNurEigen()
         && (!istKind(code) || kindDarf(code, request.resource.data));
       allow update: if code.size() >= 18 && darfSchreiben(code) && !gesperrt(code)
@@ -86,12 +94,12 @@ service cloud.firestore {
 
     match /familien/{code}/mitglieder/{uid} {
       allow read: if istMitglied(code);
-      allow create: if code.size() >= 18 && request.auth != null && request.auth.uid == uid && (
-        request.resource.data.rolle == 'lesen'
-        || (request.resource.data.rolle == 'schreiben' && (
-              !exists(/databases/$(database)/documents/familien/$(code)/eintraege/_config)
-              || (request.resource.data.get('token', '').size() >= 18
-                  && exists(/databases/$(database)/documents/familien/$(code)/einladungen/$(request.resource.data.get('token', '')))))));
+      allow create: if code.size() >= 18 && request.auth != null && request.auth.uid == uid
+        && request.resource.data.rolle in ['lesen', 'schreiben'] && (
+          !exists(/databases/$(database)/documents/familien/$(code)/eintraege/_config)
+          || (einladungOk(code, request.resource.data.get('token', ''))
+              && (request.resource.data.rolle == 'lesen'
+                  || get(einladung(code, request.resource.data.get('token', ''))).data.get('rolle', 'schreiben') == 'schreiben')));
       allow update: if (request.auth != null && request.auth.uid == uid
           && request.resource.data.get('rolle', 'schreiben') == resource.data.get('rolle', 'schreiben')
           && request.resource.data.get('kind', '') == resource.data.get('kind', '')
@@ -247,7 +255,10 @@ service cloud.firestore {
           && request.resource.data.size() <= 8
           && request.resource.data.text is string && request.resource.data.text.size() <= 300
           && request.resource.data.von is string && request.resource.data.von.size() == 10;
-        allow delete: if rc.size() >= 18;
+        allow delete: if (rc.size() >= 18 && resource.data.status == 'offen')
+          || (request.auth != null
+            && exists(/databases/$(database)/documents/leselinks/$(rc))
+            && darfSchreiben(get(/databases/$(database)/documents/leselinks/$(rc)).data.fam));
         allow update: if request.auth != null
           && exists(/databases/$(database)/documents/leselinks/$(rc))
           && darfSchreiben(get(/databases/$(database)/documents/leselinks/$(rc)).data.fam);
