@@ -1,0 +1,41 @@
+name: Android-App bauen
+on:
+  push:
+    branches: [main]
+    paths: ['android/**', '.github/workflows/android-apk.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.7' }
+      - name: Signier-Schlüssel aus Secrets holen
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then echo "::error::Secret KEYSTORE_B64 fehlt (Settings → Secrets → Actions)"; exit 1; fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+      - name: APK bauen
+        working-directory: android
+        env:
+          KEYSTORE_FILE: ${{ runner.temp }}/release.jks
+          KEYSTORE_PW: ${{ secrets.KEYSTORE_PW }}
+        run: gradle assembleRelease --no-daemon
+      - name: APK umbenennen
+        run: cp android/app/build/outputs/apk/release/app-release.apk familienplaner.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: familienplaner-apk, path: familienplaner.apk }
+      - name: Als Download veröffentlichen
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-app
+          name: Familienplaner Android-App
+          make_latest: true
+          body: "Android-App (Version 1.${{ github.run_number }}). Herunterladen: familienplaner.apk antippen, dann installieren."
+          files: familienplaner.apk
