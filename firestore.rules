@@ -93,6 +93,16 @@ service cloud.firestore {
       allow delete: if istAdmin();
     }
 
+    // 🔐 Verpackter Familienschlüssel: nur das Ziel-Gerät darf ihn lesen
+    match /familien/{code}/schluessel/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid && istMitglied(code);
+      allow create, update: if darfVerwalten(code)
+        && exists(/databases/$(database)/documents/familien/$(code)/mitglieder/$(uid))
+        && request.resource.data.keys().hasOnly(['w', 'vonPub', 'von', 'zeit'])
+        && request.resource.data.w is string && request.resource.data.w.size() < 400;
+      allow delete: if darfVerwalten(code);
+    }
+
     match /familien/{code}/mitglieder/{uid} {
       allow read: if istMitglied(code);
       allow create: if code.size() >= 18 && request.auth != null && request.auth.uid == uid
