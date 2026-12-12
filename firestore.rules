@@ -68,7 +68,8 @@ service cloud.firestore {
             && request.resource.data.get('ersteller', '') == resource.data.get('ersteller', '')));
       allow delete: if code.size() >= 18 && darfSchreiben(code) && !gesperrt(code) && vomErsteller()
         && (!istKind(code) || (resource.data.get('ersteller', '') == request.auth.uid && kindDarf(code, resource.data)));
-      allow read, delete: if istAdmin();
+      // Admin sieht fremde Kalender NICHT – nur nach dem Sperren (Missbrauch) zum vollständigen Löschen
+      allow read, delete: if istAdmin() && gesperrt(code);
     }
 
     // Private Termine: nur für ausgewählte Mitglieder (Liste "sichtbar") lesbar
