@@ -218,7 +218,7 @@ service cloud.firestore {
       }
     }
     match /premium/{code} {
-      allow get: if code.size() >= 18;
+      allow get: if code.size() >= 18 || code.matches('nr-[A-Z2-9]{4}');
       allow list, write: if istAdmin();
     }
 
