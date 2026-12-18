@@ -26,7 +26,8 @@ service cloud.firestore {
           && (d.get('person', '') == kindVon(code)
               || (d.get('person', '') == 'gemeinsam' && get(mitglied(code)).data.get('kindGem', false) == true)))
         || (d.get('typ', '') in ['erledigt', 'einloesung']
-          && d.get('offen', false) == true && d.get('person', '') == kindVon(code));
+          && d.get('offen', false) == true && d.get('person', '') == kindVon(code))
+        || (d.get('typ', '') == 'pinn' && d.get('person', '') == kindVon(code));
     }
     function istAdmin() {
       return request.auth != null && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
