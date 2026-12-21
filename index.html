@@ -2014,7 +2014,9 @@ const abzugCfg=()=>{const a=FAMCONF&&FAMCONF.abzug;return a&&typeof a==="object"
 const SPIEL_ABZUG=2,MAX_ABZUG_TAG=2,NACHHOL_TAGE=5,PFLICHT_ABZUG=2;
 const pflichtAbzugCfg=()=>{const a=FAMCONF&&FAMCONF.pflichtAbzug;return a&&typeof a==="object"?a:{}};
 /* Tägliche Pflicht-Aufgaben, die an Tag d fällig waren und nicht erledigt wurden */
-const PFLICHT_BONUS=3,PFB_AB="2026-12-17";
+const PFLICHT_BONUS=0,PFB_AB="2026-12-17"; // kein Extra-Bonus mehr für „alle Pflichten“
+/* Tage, an denen alle Pflichten erledigt waren (für Flammi-Outfits) */
+function pflichtTageVoll(p){let n=0;for(let i=1;i<=90;i++){const d=addDays(today,-i);if(d<PFB_AB)break;const x=pflichtStand(p,d);if(x.n&&x.alle)n++}return n}
 function pflichtStand(p,d){const due=tasks.filter(t=>t.person===p&&t.pflicht&&(t.wiederholung==="taeglich"||bedarfAm(t,d))&&String(t.erstellt||"")<=d&&!taskFrei(t,d));
   const L=due.map(t=>taskLogs.find(l=>l.aufgabe===t.id&&l.datum===d&&!l.abgelehnt));return {n:due.length,fertig:L.filter(Boolean).length,alle:L.every(Boolean),bestaetigt:L.every(l=>l&&!l.offen)}}
 const pflichtOffen=(p,d)=>tasks.filter(t=>t.person===p&&t.pflicht&&(t.wiederholung==="taeglich"||bedarfAm(t,d))&&String(t.erstellt||"")<=d&&!taskFrei(t,d)&&!taskLogs.some(l=>l.aufgabe===t.id&&l.datum===d&&!l.abgelehnt));
@@ -2253,7 +2255,7 @@ function tageHTML(){if(KID)return"";
   return P.map(([p,n])=>{const tage=[];for(let i=0;i<7;i++)tage.push(addDays(today,-i));
     return `<details class="tage" open><summary>📅 Was hat ${esc(n)} gemacht? <span class="meta">(letzte 7 Tage)</span></summary>${tage.map(d=>tag(p,d)).join("")}</details>`}).join("")}
 function abzugHTML(){
-  if(KID){const ab=abzugCfg()[KID],sa=spielAbzugCfg()[KID];return (ab?`<p class="hint" style="margin:6px 0 0">😴 Achtung: An jedem Tag ohne erledigte Aufgabe gibt es <b>1 ⭐ Abzug</b>.</p>`:"")+(pflichtAbzugCfg()[KID]?`<p class="hint" style="margin:6px 0 0">📌 Erledige jeden Tag deine Pflicht-Aufgaben. <b>Schaffst du alle, gibt es ${PFLICHT_BONUS} ⭐ Bonus!</b> Für jede, die offen bleibt, gibt es ${PFLICHT_ABZUG} ⭐ Abzug.${(()=>{const x=pflichtStand(KID,today);return x.n?` <br>Heute: <b>${x.fertig}/${x.n}</b> ${x.alle?"✅ geschafft!":"📌"}`:""})()}</p>`:"")+(sa?`<p class="hint" style="margin:6px 0 0">🎮 Mach jeden Tag <b>Mathe und Deutsch</b> (mindestens 9 von 10 richtig), sonst gibt es <b>${SPIEL_ABZUG} ⭐ Abzug</b>. Heute: Mathe ${spielGemacht(KID,today,"mathe")?"✅":"⬜"} · Deutsch ${spielGemacht(KID,today,"deutsch")?"✅":"⬜"}</p>`:"")}
+  if(KID){const ab=abzugCfg()[KID],sa=spielAbzugCfg()[KID];return (ab?`<p class="hint" style="margin:6px 0 0">😴 Achtung: An jedem Tag ohne erledigte Aufgabe gibt es <b>1 ⭐ Abzug</b>.</p>`:"")+(pflichtAbzugCfg()[KID]?`<p class="hint" style="margin:6px 0 0">📌 Erledige jeden Tag deine Pflicht-Aufgaben. <b>Allein geschafft = 1 ⭐, mit Erinnerung = ½ ⭐.</b> Für jede, die offen bleibt, gibt es ${PFLICHT_ABZUG} ⭐ Abzug.${(()=>{const x=pflichtStand(KID,today);return x.n?` <br>Heute: <b>${x.fertig}/${x.n}</b> ${x.alle?"✅ geschafft!":"📌"}`:""})()}</p>`:"")+(sa?`<p class="hint" style="margin:6px 0 0">🎮 Mach jeden Tag <b>Mathe und Deutsch</b> (mindestens 9 von 10 richtig), sonst gibt es <b>${SPIEL_ABZUG} ⭐ Abzug</b>. Heute: Mathe ${spielGemacht(KID,today,"mathe")?"✅":"⬜"} · Deutsch ${spielGemacht(KID,today,"deutsch")?"✅":"⬜"}</p>`:"")}
   if(READONLY)return "";
   const P=persons().filter(([k])=>tasks.some(t=>t.person===k));if(!P.length)return "";
   return `<h3 class="sec">😴 Abzug fürs Nichtstun</h3><p class="hint">Für jeden Tag ohne erledigte Aufgabe (auch kein Lernspiel) wird 1 ⭐ abgezogen, aber nie unter 0. Tage ${UMG_TXT()} zählen nicht.</p>
@@ -2344,7 +2346,7 @@ async function runBonus(force){
     if(FAMCONF&&FAMCONF.hilfen===undefined&&PREM.gruender&&ROLE==="schreiben"){const j=persons().find(([k,n])=>k==="john"||/^john$/i.test(n));if(j){const h={[j[0]]:{lesen:true,fokus:true}};await store.conf({hilfen:h});FAMCONF.hilfen=h}}
     const neu=new Set(),msgs=[];
     /* 📌 Alle Pflichten des Tages erledigt (und bestätigt) = 3 ⭐ Bonus */
-    for(const [p] of persons()){const ab=PFB_AB>addDays(today,-7)?PFB_AB:addDays(today,-7);
+    if(PFLICHT_BONUS>0)for(const [p] of persons()){const ab=PFB_AB>addDays(today,-7)?PFB_AB:addDays(today,-7);
       for(let d=ab;d<=today;d=addDays(d,1)){const id=`pflichtbonus-${p}-${d}`;if(taskLogs.some(l=>l.id===id))continue;const st=pflichtStand(p,d);
         if(!st.alle||!st.n||!st.bestaetigt)continue;if(istWeg(p,d)||manuellAus(p,d))continue;
         await store.set(id,{typ:"erledigt",aufgabe:"bonus",person:p,sterne:PFLICHT_BONUS,datum:d,titel:"📌 Alle Pflichten erledigt"});msgs.push(`📌 ${PNAME[p]}: alle Pflichten +${PFLICHT_BONUS} ⭐`)}}
@@ -3683,9 +3685,9 @@ function openRewardSheet(r){
 let FS=null,LESE=[],memberOK=null,memberErr="",mirrorTimer=null;
 
 /* ---------- Support ---------- */
-const APP_VER="V1.50";const APP_BUILD=203;
+const APP_VER="V1.51";const APP_BUILD=204;
 /* Versionsnamen → interne Nummer (bei jedem Update eine Zeile dazu) */
-const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168,"1.16":169,"1.17":170,"1.18":171,"1.19":172,"1.20":173,"1.21":174,"1.22":175,"1.23":176,"1.24":177,"1.25":178,"1.26":179,"1.27":180,"1.28":181,"1.29":182,"1.30":183,"1.31":184,"1.32":185,"1.33":186,"1.34":187,"1.35":188,"1.36":189,"1.37":190,"1.38":191,"1.39":192,"1.40":193,"1.41":194,"1.42":195,"1.43":196,"1.44":197,"1.45":198,"1.46":199,"1.47":200,"1.48":201,"1.49":202,"1.50":203};
+const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168,"1.16":169,"1.17":170,"1.18":171,"1.19":172,"1.20":173,"1.21":174,"1.22":175,"1.23":176,"1.24":177,"1.25":178,"1.26":179,"1.27":180,"1.28":181,"1.29":182,"1.30":183,"1.31":184,"1.32":185,"1.33":186,"1.34":187,"1.35":188,"1.36":189,"1.37":190,"1.38":191,"1.39":192,"1.40":193,"1.41":194,"1.42":195,"1.43":196,"1.44":197,"1.45":198,"1.46":199,"1.47":200,"1.48":201,"1.49":202,"1.50":203,"1.51":204};
 const verZuBuild=x=>{x=String(x||"").trim().replace(/^v/i,"");return VER_BUILD[x]||(/^\d{3,}$/.test(x)?+x:0)};
 const buildZuVer=b=>{b=+b;const k=Object.keys(VER_BUILD).find(k=>VER_BUILD[k]===b);return k?"V"+k:(b?"#"+b:"")};
 const IS_MAIN_SITE=location.hostname==="robertpahl1987-creator.github.io";
@@ -5732,6 +5734,7 @@ setTimeout(greetUser,2600);
 /* ---------- Was ist neu? (Sammel-Übersicht aller Updates) ---------- */
 // Neue Einträge immer OBEN als NEUEN Block anfügen (nie an einen freigegebenen Block anhängen). v = eindeutige Kennung, d = Datum.
 const CHANGELOG=[
+  {v:"2026-12-21c",d:"2026-12-21",t:"📌 Kein Extra-Bonus mehr",items:["Für „alle Pflichten erledigt“ gibt es keine Extra-Sterne mehr. Es zählen nur die normalen Sterne je Pflicht (allein 1 ⭐, mit Erinnerung ½ ⭐)."]},
   {v:"2026-12-21b",d:"2026-12-21",t:"📌 Offene Pflicht: 2 ⭐ Abzug",items:["Bleibt eine Pflicht-Aufgabe am Tag unerledigt, werden jetzt 2 ⭐ statt 1 ⭐ abgezogen (je Aufgabe)."]},
   {v:"2026-12-21a",d:"2026-12-21",t:"📌 Sterne für Pflichten",items:["Pflicht-Aufgaben bringen jetzt Sterne: allein geschafft (✅) = 1 ⭐, mit Erinnerung (🔔) = ½ ⭐. Es gibt dafür keinen Abzug mehr.","Offene Pflichten am Tagesende kosten weiterhin 1 ⭐ je Aufgabe, alle Pflichten erledigt bringen 3 ⭐ Bonus."]},
   {v:"2026-12-19a",d:"2026-12-19",t:"📲 Neues Handy verbinden",items:["Neu ganz oben in „Teilen & Einstellungen“: 📲 Neues Handy verbinden – für dich selbst oder für das Kinder-Handy. Ein Link genügt, alles ist sofort da.","Auf einem neuen Kinder-Handy werden die Stufen der Lernspiele automatisch aus dem Verlauf übernommen."]},
@@ -6364,12 +6367,12 @@ function stufeAusVerlauf(p,sp){const L=taskLogs.filter(l=>l.person===p&&l.aufgab
 /* ================= 🐉 Flammi 2.0: Begleiter für das Kind (Sprechblase, Füttern, Streicheln, Outfits) ================= */
 const OUTFITS=[["schleife","🎀","Schleife","Von Anfang an",()=>true],
   ["schal","🧣","Winterschal","Im Winter",()=>/-(12|01|02)-/.test("-"+today.slice(5,7)+"-")],
-  ["cap","🧢","Cap","3 Tage alle Pflichten geschafft",p=>taskLogs.filter(l=>l.person===p&&/^pflichtbonus-/.test(l.id||"")).length>=3],
+  ["cap","🧢","Cap","3 Tage alle Pflichten geschafft",p=>Math.max(taskLogs.filter(l=>l.person===p&&/^pflichtbonus-/.test(l.id||"")).length,pflichtTageVoll(p))>=3],
   ["brille","🕶️","Sonnenbrille","5× 🟢 respektvoller Ton",p=>taskLogs.filter(l=>l.person===p&&l.aufgabe==="ton"&&l.ton==="gruen").length>=5],
   ["doktor","🎓","Doktorhut","3 neue Stufen in Lernspielen",p=>taskLogs.filter(l=>l.person===p&&l.aufstieg).length>=3],
   ["pirat","🏴‍☠️","Piratenhut","50 ⭐ in der Schatztruhe",p=>truheStand(p)>=50],
   ["krone","👑","Krone","1× Wochen-Held",p=>wochenHeld(p)>=1],
-  ["umhang","🦸","Helden-Umhang","10 Tage alle Pflichten geschafft",p=>taskLogs.filter(l=>l.person===p&&/^pflichtbonus-/.test(l.id||"")).length>=10]];
+  ["umhang","🦸","Helden-Umhang","10 Tage alle Pflichten geschafft",p=>Math.max(taskLogs.filter(l=>l.person===p&&/^pflichtbonus-/.test(l.id||"")).length,pflichtTageVoll(p))>=10]];
 const outfitFrei=p=>OUTFITS.filter(o=>{try{return o[4](p)}catch(e){return false}});
 function outfitVon(p){const w=lsGet("fk-outfit-"+p);const o=outfitFrei(p).find(x=>x[0]===w);return o||null}
 function flammiKidSatz(p){const h=new Date().getHours(),n=PNAME[p]||"";
@@ -6377,7 +6380,7 @@ function flammiKidSatz(p){const h=new Date().getHours(),n=PNAME[p]||"";
   if(typeof techWeniger==="function"&&techWeniger(p))return "Heute lief nicht alles gut. Das ist okay. Morgen schaffen wir das zusammen! 💪";
   const pf=pflichtStand(p,today);
   if(pf.n&&pf.alle)return "Alle Pflichten geschafft! Ich bin sooo stolz auf dich! 🏆";
-  if(pf.n&&!istWeg(p,today)){const rest=pf.n-pf.fertig;if(rest)return `Noch ${rest} ${rest===1?"Pflicht":"Pflichten"}, dann gibt es ${PFLICHT_BONUS} Sterne Bonus! 📌`}
+  if(pf.n&&!istWeg(p,today)){const rest=pf.n-pf.fertig;if(rest)return `Du hast noch ${rest} ${rest===1?"Pflicht":"Pflichten"} offen. Schaffst du ${rest===1?"sie":"sie"} allein, gibt es je 1 Stern! 📌`}
   if(spielAbzugCfg()[p]&&!PFLICHT_SPIELE.every(sp=>spielGemacht(p,today,sp))&&h>=13)return "Hast du heute schon Mathe und Deutsch gespielt? Ich spiel mit! 🧮";
   const gestern=tonLog(p,addDays(today,-1));if(gestern&&gestern.ton==="gruen"&&h<14)return "Gestern warst du richtig freundlich. Das fand ich toll! 🤝";
   if(parse(today).getDay()===0)return "Heute ist Sonntag. Deine Schatztruhe füllt sich! 🏴‍☠️";
