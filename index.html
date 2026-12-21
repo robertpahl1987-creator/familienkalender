@@ -85,6 +85,7 @@ html{-webkit-text-size-adjust:100%}:root{padding-top:env(safe-area-inset-top,0px
 body.gesperrt{overflow:hidden}
 .umzugbtn{width:100%;margin-bottom:8px;background:linear-gradient(135deg,#3a7bd5,#7cc4ff);border:0;color:#fff;font-weight:800}.umsteps{margin:8px 0;padding-left:20px;line-height:1.5}
 .truhebtn{background:none;border:1px dashed var(--line);border-radius:999px;padding:3px 10px;color:inherit;font:inherit;cursor:pointer}.trstand{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}.trstand>div{border:1px solid var(--line);border-radius:14px;padding:10px;text-align:center;display:flex;flex-direction:column}.trstand b{font-size:1.4rem;color:var(--star)}
+.chip.ferienchip{pointer-events:none;background:rgba(95,211,141,.16)!important;border:1px dashed rgba(95,211,141,.7)!important;color:inherit!important;font-weight:700;opacity:.95}
 .tonbox{border:1px solid var(--line);border-radius:14px;padding:10px;margin:6px 0}.tonbtns{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.tonbtns button{flex:1 1 auto;padding:9px 8px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:inherit;font:inherit;font-weight:700}.tonbtns button[aria-pressed="true"]{outline:3px solid var(--accent)}
 .tonwoche{display:inline-flex;gap:4px;margin:4px 0}.tondot{display:inline-flex;flex-direction:column;align-items:center;font-size:18px;line-height:1}.tondot small{font-size:.6rem;opacity:.7}
 .tonkid{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px solid var(--line);border-radius:14px;padding:10px;margin:8px 0}.kuehlbtn{min-width:110px;font-size:.95rem;line-height:1.2;border-color:#7cc4ff}
@@ -3706,9 +3707,9 @@ function openRewardSheet(r){
 let FS=null,LESE=[],memberOK=null,memberErr="",mirrorTimer=null;
 
 /* ---------- Support ---------- */
-const APP_VER="V1.53";const APP_BUILD=206;
+const APP_VER="V1.54";const APP_BUILD=207;
 /* Versionsnamen → interne Nummer (bei jedem Update eine Zeile dazu) */
-const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168,"1.16":169,"1.17":170,"1.18":171,"1.19":172,"1.20":173,"1.21":174,"1.22":175,"1.23":176,"1.24":177,"1.25":178,"1.26":179,"1.27":180,"1.28":181,"1.29":182,"1.30":183,"1.31":184,"1.32":185,"1.33":186,"1.34":187,"1.35":188,"1.36":189,"1.37":190,"1.38":191,"1.39":192,"1.40":193,"1.41":194,"1.42":195,"1.43":196,"1.44":197,"1.45":198,"1.46":199,"1.47":200,"1.48":201,"1.49":202,"1.50":203,"1.51":204,"1.52":205,"1.53":206};
+const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168,"1.16":169,"1.17":170,"1.18":171,"1.19":172,"1.20":173,"1.21":174,"1.22":175,"1.23":176,"1.24":177,"1.25":178,"1.26":179,"1.27":180,"1.28":181,"1.29":182,"1.30":183,"1.31":184,"1.32":185,"1.33":186,"1.34":187,"1.35":188,"1.36":189,"1.37":190,"1.38":191,"1.39":192,"1.40":193,"1.41":194,"1.42":195,"1.43":196,"1.44":197,"1.45":198,"1.46":199,"1.47":200,"1.48":201,"1.49":202,"1.50":203,"1.51":204,"1.52":205,"1.53":206,"1.54":207};
 const verZuBuild=x=>{x=String(x||"").trim().replace(/^v/i,"");return VER_BUILD[x]||(/^\d{3,}$/.test(x)?+x:0)};
 const buildZuVer=b=>{b=+b;const k=Object.keys(VER_BUILD).find(k=>VER_BUILD[k]===b);return k?"V"+k:(b?"#"+b:"")};
 const IS_MAIN_SITE=location.hostname==="robertpahl1987-creator.github.io";
@@ -4438,6 +4439,8 @@ let ALLE=null;
 const papaOf=day=>{const re=UMG_RE();return (ALLE||entries).some(e=>e.person!=="gemeinsam"&&e.typ==="termin"&&re.test(e.titel||"")&&onDay(e,day))};
 const feierOf=day=>feiertage(+day.slice(0,4))[day]||"";
 const ferienOf=day=>{const f=FERIEN.find(([n,a,b])=>a<=day&&day<=b);return f?f[0]:""};
+/* Berliner Schulferien als Eintrag in jeder Personen-Spalte (automatisch, nicht gespeichert) */
+const ferienChip=(p,day)=>{const fr=ferienOf(day);if(!fr||p==="gemeinsam")return"";return `<span class="chip ferienchip">🎒 ${esc(fr)}</span>`};
 
 /* ---------- Ansichten ---------- */
 let view="woche";try{view=localStorage.getItem("fk-view")||"woche"}catch(e){}
@@ -4536,7 +4539,8 @@ function renderDay(){
   // Ganztägige Termine/Urlaub als Band durch die ganze Spalte, Geburtstage bleiben oben
   const bands=allday.filter(e=>e.typ!=="geburtstag");
   const topList=allday.filter(e=>e.typ==="geburtstag");
-  const adHTML=topList.length?`<div class="dallday">${topList.map(e=>`<button class="chip ${e.typ} ${e.person}${e.wichtig?" imp":""}" data-id="${esc(e.id)}">${av(e.person,"av sm")}<b>${esc(PNAME[e.person]||"")}</b> · <span class="chip-label">${esc(lab(e))}</span></button>`).join("")}</div>`:"";
+  const ferAd=ferienOf(day)?PEOPLE.filter(([k])=>k!=="gemeinsam").map(([k,n])=>`<span class="chip ferienchip ${k}">${av(k,"av sm")}<b>${esc(n)}</b> · 🎒 ${esc(ferienOf(day))}</span>`).join(""):"";
+  const adHTML=(topList.length||ferAd)?`<div class="dallday">${ferAd}${topList.map(e=>`<button class="chip ${e.typ} ${e.person}${e.wichtig?" imp":""}" data-id="${esc(e.id)}">${av(e.person,"av sm")}<b>${esc(PNAME[e.person]||"")}</b> · <span class="chip-label">${esc(lab(e))}</span></button>`).join("")}</div>`:"";
   // Spalten mit Überlappungs-Verteilung
   let blocks="";
   cols.forEach((k,ci)=>{const bs=bands.filter(e=>e.person===k);if(!bs.length)return;
@@ -4651,7 +4655,7 @@ function renderWeek(){
     html+=`<article class="day${[0,6].includes(d.getDay())?" is-we":""}${list.length?"":" empty"}${day===today?" is-today":""}${fr?" is-fer":""}${pp?" is-papa":""}" id="d-${day}"><div class="day-head"><b>${WDL[d.getDay()]}, ${d.getDate()}. ${MON[d.getMonth()]}${pp?`<span class="badge papa">${UMG_TXT()}</span>`:""}${fe?`<span class="badge feier">${esc(fe)}</span>`:""}${fr?`<span class="badge fer">${esc(fr)}</span>`:""}</b><span>${wetterChip(day)}${day===today?"heute · ":""}${list.length?list.length+(list.length===1?" Eintrag":" Einträge"):"frei"}</span></div><div class="cols">`;
     for(const[p] of PEOPLE){
       const cell=list.filter(e=>e.person===p).sort(sortE);
-      html+=`<div class="cell" role="button" tabindex="0" data-day="${day}" data-person="${p}" aria-label="${PNAME[p]}, ${fmt(day)}: Eintrag hinzufügen">${cell.map(e=>chipHTML(e,day)).join("")}<span class="plus" aria-hidden="true">+</span></div>`;
+      html+=`<div class="cell" role="button" tabindex="0" data-day="${day}" data-person="${p}" aria-label="${PNAME[p]}, ${fmt(day)}: Eintrag hinzufügen">${ferienChip(p,day)}${cell.map(e=>chipHTML(e,day)).join("")}<span class="plus" aria-hidden="true">+</span></div>`;
     }
     html+=`</div></article>`;
   }
@@ -5755,6 +5759,7 @@ setTimeout(greetUser,2600);
 /* ---------- Was ist neu? (Sammel-Übersicht aller Updates) ---------- */
 // Neue Einträge immer OBEN als NEUEN Block anfügen (nie an einen freigegebenen Block anhängen). v = eindeutige Kennung, d = Datum.
 const CHANGELOG=[
+  {v:"2026-12-21f",d:"2026-12-21",t:"🎒 Ferien in jeder Spalte",items:["Die Berliner Schulferien stehen jetzt als grüner Eintrag „🎒 Weihnachtsferien“ usw. direkt in jeder Personen-Spalte (Tag- und Wochenansicht) – automatisch für alle Jahre bis 2028."]},
   {v:"2026-12-21e",d:"2026-12-21",t:"💶 Jeden Tag tauschen",items:["Sterne gegen Geld tauschen geht jetzt jeden Tag, so oft man will – nicht mehr nur einmal pro Woche am Zahltag. Das Monatslimit bleibt."]},
   {v:"2026-12-21d",d:"2026-12-21",t:"🏴‍☠️ Truhe auszahlen & umbuchen",items:["Eltern können die Schatztruhe jetzt verwalten: Auf „🏴‍☠️ Schatztruhe“ beim Kind tippen – Sterne aus der Truhe aufs Konto auszahlen (auch alles auf einmal) oder vom Konto in die Truhe legen."]},
   {v:"2026-12-21c",d:"2026-12-21",t:"📌 Kein Extra-Bonus mehr",items:["Für „alle Pflichten erledigt“ gibt es keine Extra-Sterne mehr. Es zählen nur die normalen Sterne je Pflicht (allein 1 ⭐, mit Erinnerung ½ ⭐)."]},
