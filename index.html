@@ -84,6 +84,7 @@ html{-webkit-text-size-adjust:100%}:root{padding-top:env(safe-area-inset-top,0px
 #sperrOverlay .hint{color:#fff;opacity:.95}#sperrOverlay .btn.ghost{color:#fff;border-color:#fff;background:rgba(255,255,255,.15)}
 body.gesperrt{overflow:hidden}
 .umzugbtn{width:100%;margin-bottom:8px;background:linear-gradient(135deg,#3a7bd5,#7cc4ff);border:0;color:#fff;font-weight:800}.umsteps{margin:8px 0;padding-left:20px;line-height:1.5}
+.truhebtn{background:none;border:1px dashed var(--line);border-radius:999px;padding:3px 10px;color:inherit;font:inherit;cursor:pointer}.trstand{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}.trstand>div{border:1px solid var(--line);border-radius:14px;padding:10px;text-align:center;display:flex;flex-direction:column}.trstand b{font-size:1.4rem;color:var(--star)}
 .tonbox{border:1px solid var(--line);border-radius:14px;padding:10px;margin:6px 0}.tonbtns{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.tonbtns button{flex:1 1 auto;padding:9px 8px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:inherit;font:inherit;font-weight:700}.tonbtns button[aria-pressed="true"]{outline:3px solid var(--accent)}
 .tonwoche{display:inline-flex;gap:4px;margin:4px 0}.tondot{display:inline-flex;flex-direction:column;align-items:center;font-size:18px;line-height:1}.tondot small{font-size:.6rem;opacity:.7}
 .tonkid{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px solid var(--line);border-radius:14px;padding:10px;margin:8px 0}.kuehlbtn{min-width:110px;font-size:.95rem;line-height:1.2;border-color:#7cc4ff}
@@ -1669,6 +1670,23 @@ async function truheJob(msgs){for(const [p] of persons()){if(!tasks.some(t=>t.pe
     const M=today.slice(0,7),erster=M+"-01";
     if(erster>TRUHE_AB){const id=`truhezins-${p}-${M}`;if(!redeems.some(r=>r.id===id)){const z=Math.floor(Math.max(0,truheStand(p,addDays(erster,-1)))*TRUHE_ZINS);
       if(z>=1){await store.set(id,{typ:"einloesung",person:p,kosten:0,titel:`🏴‍☠️ Truhen-Zinsen +${z} ⭐`,datum:today,truhe:"zins",betrag:z});msgs.push(`🏴‍☠️ ${PNAME[p]}: +${z} ⭐ Truhen-Zinsen`)}}}}}
+/* Eltern: Truhe auszahlen (aufs Konto) oder Sterne vom Konto in die Truhe legen */
+function truheVerwalten(p){const t=Math.max(0,truheStand(p)),k=Math.max(0,starBalance(p)),n=PNAME[p]||"";
+  sheet(`🏴‍☠️ Schatztruhe von ${esc(n)}`,`<div class="trstand"><div><span class="meta">🏴‍☠️ Truhe</span><b>${sF(t)} ⭐</b></div><div><span class="meta">💰 Konto</span><b>${sF(k)} ⭐</b></div></div>
+    <label class="f">Wie viele Sterne?<input type="number" id="trN" min="1" step="1" inputmode="numeric" placeholder="z. B. 10"></label>
+    <div class="actions" style="flex-direction:column"><button class="btn" id="trAus" ${t<1?"disabled":""}>⬅️ Aus der Truhe aufs Konto (auszahlen)</button>
+    <button class="btn ghost" id="trAlle" ${t<1?"disabled":""}>⬅️ Ganze Truhe aufs Konto (${sF(t)} ⭐)</button>
+    <button class="btn ghost" id="trEin" ${k<1?"disabled":""}>➡️ Vom Konto in die Truhe legen</button>
+    <button class="btn ghost" id="trX">Schließen</button></div>
+    <p class="hint">Ausgezahlte Sterne kann ${esc(n)} sofort für jede Belohnung nutzen – sie sind dann aber nicht mehr vor Abzügen geschützt.</p>`);
+  const zahl=()=>Math.floor(+document.getElementById("trN").value||0);
+  const aus=async x=>{x=Math.min(x,Math.floor(truheStand(p)));if(x<1){toast("Bitte eine Anzahl eingeben");return}
+    try{await store.add({typ:"einloesung",person:p,kosten:0,ausTruhe:x,truhe:"aus",titel:`🏴‍☠️ Aus der Schatztruhe aufs Konto: ${x} ⭐`,datum:today});closeSheet();popPerson=p;toast(`🏴‍☠️ ${x} ⭐ aus der Truhe aufs Konto von ${n}`)}catch(e){toast("Ging nicht – Internet prüfen")}};
+  document.getElementById("trAus").onclick=()=>aus(zahl());
+  document.getElementById("trAlle").onclick=async()=>{if(await askConfirm(`Ganze Truhe (${sF(t)} ⭐) aufs Konto von ${n} buchen?`,"Auszahlen",false))aus(Math.floor(t))};
+  document.getElementById("trEin").onclick=async()=>{const x=Math.min(zahl(),Math.floor(starBalance(p)));if(x<1){toast("Bitte eine Anzahl eingeben");return}
+    try{await store.add({typ:"einloesung",person:p,kosten:x,truhe:"ein",titel:`🏴‍☠️ In die Schatztruhe gelegt: ${x} ⭐`,datum:today});closeSheet();popPerson=p;toast(`🏴‍☠️ ${x} ⭐ in ${n}s Truhe gelegt`)}catch(e){toast("Ging nicht – Internet prüfen")}};
+  document.getElementById("trX").onclick=closeSheet}
 function truhePopup(){if(!KID||!DATA_READY||document.querySelector("#sheetHost .sheet"))return;const k="fk-truhe-seen";let seen=null;try{seen=JSON.parse(localStorage.getItem(k)||"null")}catch(e){}
   const alle=redeems.filter(r=>r.person===KID&&(r.truhe==="ein"||r.truhe==="zins"));if(!seen){try{localStorage.setItem(k,JSON.stringify(alle.map(r=>r.id)))}catch(e){}return}
   const neu=alle.filter(r=>!seen.includes(r.id));if(!neu.length)return;
@@ -1765,7 +1783,7 @@ function wireUmfragen(pop){const R=document.getElementById(pop?"sheetHost":"vOth
 function renderStars(){
   applyHilfen();
   const P=persons();
-  const cards=P.map(([k,n])=>`<div class="starcard${popPerson===k?" pop":""}">${av(k,"av big-av")}<span class="nm p-${k}" style="background:none">${esc(n)}</span><span class="big">⭐ ${sF(starBalance(k))}</span>${tasks.some(t=>t.person===k)?`<span class="wk">🏴‍☠️ Schatztruhe ${sF(Math.max(0,truheStand(k)))} ⭐${today<TRUHE_AB?" · füllt sich ab So. 20.12.":""}</span>`:""}<button class="lvlchip" data-abzshow="${k}">${levelVon(k).ic} ${levelVon(k).n}</button><span class="wk">${sternPause(k)?"🏠 heute "+UMG_TXT()+" · Pause":`diese Woche +${starWeek(k)}`}</span>${KID||READONLY?"":`<button class="stfix" data-fix="${k}" aria-label="Sterne von ${esc(n)} korrigieren">✏️ ändern</button>`}</div>`).join("");
+  const cards=P.map(([k,n])=>`<div class="starcard${popPerson===k?" pop":""}">${av(k,"av big-av")}<span class="nm p-${k}" style="background:none">${esc(n)}</span><span class="big">⭐ ${sF(starBalance(k))}</span>${tasks.some(t=>t.person===k)?(KID||READONLY||ROLE!=="schreiben"?`<span class="wk">🏴‍☠️ Schatztruhe ${sF(Math.max(0,truheStand(k)))} ⭐</span>`:`<button class="wk truhebtn" data-truhe="${k}">🏴‍☠️ Schatztruhe ${sF(Math.max(0,truheStand(k)))} ⭐</button>`):""}<button class="lvlchip" data-abzshow="${k}">${levelVon(k).ic} ${levelVon(k).n}</button><span class="wk">${sternPause(k)?"🏠 heute "+UMG_TXT()+" · Pause":`diese Woche +${starWeek(k)}`}</span>${KID||READONLY?"":`<button class="stfix" data-fix="${k}" aria-label="Sterne von ${esc(n)} korrigieren">✏️ ändern</button>`}</div>`).join("");
   popPerson="";
   const vis=tasks.filter(t=>{const l=logFor(t);if(KID&&t.wiederholung==="bedarf"&&!bedarfAm(t,today)&&!l)return false;if(taskFrei(t,today)&&!l&&(KID||t.wiederholung==="taeglich"))return !!(!KID&&false);return !(t.wiederholung==="einmalig"&&l&&l.datum<today)});
   vis.sort((a,b)=>(!!logFor(a))-(!!logFor(b))||String(a.person).localeCompare(b.person));
@@ -1902,6 +1920,7 @@ document.getElementById("vOther").addEventListener("click",async ev=>{
     return}
   const zb=ev.target.closest("[data-ziel]");if(zb){const id=zb.dataset.ziel;zielSet(zielGet()===id?"":id);render();if(zielGet()){const r=rewards.find(x=>x.id===id);toast(`🎯 Dein Sparziel: ${r?r.titel:""}`)}return}
   const fx=ev.target.closest("[data-fix]");if(fx){fixStars(fx.dataset.fix);return}
+  const trb=ev.target.closest("[data-truhe]");if(trb){truheVerwalten(trb.dataset.truhe);return}
   const okb=ev.target.closest("[data-ok]");
   const pfh=ev.target.closest("[data-pfhalb]");
   if(pfh){const x=taskLogs.find(y=>y.id===pfh.dataset.pfhalb);if(!x)return;const{id,offen,...o}=x;await store.set(id,{...o,sterne:PF_HALB,nichtVoll:true});await pflichtHalb(x,tasks.find(t=>t.id===x.aufgabe));return}
@@ -3685,9 +3704,9 @@ function openRewardSheet(r){
 let FS=null,LESE=[],memberOK=null,memberErr="",mirrorTimer=null;
 
 /* ---------- Support ---------- */
-const APP_VER="V1.51";const APP_BUILD=204;
+const APP_VER="V1.52";const APP_BUILD=205;
 /* Versionsnamen → interne Nummer (bei jedem Update eine Zeile dazu) */
-const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168,"1.16":169,"1.17":170,"1.18":171,"1.19":172,"1.20":173,"1.21":174,"1.22":175,"1.23":176,"1.24":177,"1.25":178,"1.26":179,"1.27":180,"1.28":181,"1.29":182,"1.30":183,"1.31":184,"1.32":185,"1.33":186,"1.34":187,"1.35":188,"1.36":189,"1.37":190,"1.38":191,"1.39":192,"1.40":193,"1.41":194,"1.42":195,"1.43":196,"1.44":197,"1.45":198,"1.46":199,"1.47":200,"1.48":201,"1.49":202,"1.50":203,"1.51":204};
+const VER_BUILD={"1":153,"1.1":154,"1.2":155,"1.3":156,"1.4":157,"1.5":158,"1.6":159,"1.7":160,"1.8":161,"1.9":162,"1.10":163,"1.11":164,"1.12":165,"1.13":166,"1.14":167,"1.15":168,"1.16":169,"1.17":170,"1.18":171,"1.19":172,"1.20":173,"1.21":174,"1.22":175,"1.23":176,"1.24":177,"1.25":178,"1.26":179,"1.27":180,"1.28":181,"1.29":182,"1.30":183,"1.31":184,"1.32":185,"1.33":186,"1.34":187,"1.35":188,"1.36":189,"1.37":190,"1.38":191,"1.39":192,"1.40":193,"1.41":194,"1.42":195,"1.43":196,"1.44":197,"1.45":198,"1.46":199,"1.47":200,"1.48":201,"1.49":202,"1.50":203,"1.51":204,"1.52":205};
 const verZuBuild=x=>{x=String(x||"").trim().replace(/^v/i,"");return VER_BUILD[x]||(/^\d{3,}$/.test(x)?+x:0)};
 const buildZuVer=b=>{b=+b;const k=Object.keys(VER_BUILD).find(k=>VER_BUILD[k]===b);return k?"V"+k:(b?"#"+b:"")};
 const IS_MAIN_SITE=location.hostname==="robertpahl1987-creator.github.io";
@@ -5734,6 +5753,7 @@ setTimeout(greetUser,2600);
 /* ---------- Was ist neu? (Sammel-Übersicht aller Updates) ---------- */
 // Neue Einträge immer OBEN als NEUEN Block anfügen (nie an einen freigegebenen Block anhängen). v = eindeutige Kennung, d = Datum.
 const CHANGELOG=[
+  {v:"2026-12-21d",d:"2026-12-21",t:"🏴‍☠️ Truhe auszahlen & umbuchen",items:["Eltern können die Schatztruhe jetzt verwalten: Auf „🏴‍☠️ Schatztruhe“ beim Kind tippen – Sterne aus der Truhe aufs Konto auszahlen (auch alles auf einmal) oder vom Konto in die Truhe legen."]},
   {v:"2026-12-21c",d:"2026-12-21",t:"📌 Kein Extra-Bonus mehr",items:["Für „alle Pflichten erledigt“ gibt es keine Extra-Sterne mehr. Es zählen nur die normalen Sterne je Pflicht (allein 1 ⭐, mit Erinnerung ½ ⭐)."]},
   {v:"2026-12-21b",d:"2026-12-21",t:"📌 Offene Pflicht: 2 ⭐ Abzug",items:["Bleibt eine Pflicht-Aufgabe am Tag unerledigt, werden jetzt 2 ⭐ statt 1 ⭐ abgezogen (je Aufgabe)."]},
   {v:"2026-12-21a",d:"2026-12-21",t:"📌 Sterne für Pflichten",items:["Pflicht-Aufgaben bringen jetzt Sterne: allein geschafft (✅) = 1 ⭐, mit Erinnerung (🔔) = ½ ⭐. Es gibt dafür keinen Abzug mehr.","Offene Pflichten am Tagesende kosten weiterhin 1 ⭐ je Aufgabe, alle Pflichten erledigt bringen 3 ⭐ Bonus."]},
